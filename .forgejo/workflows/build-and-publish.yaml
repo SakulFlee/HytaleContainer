@@ -34,7 +34,7 @@ jobs:
           EOF
 
       - name: Build image
-        run: buildah bud --storage-driver vfs -t hytale:latest -f Containerfile .
+        run: buildah bud --storage-driver vfs --isolation chroot -t hytale:latest -f Containerfile .
 
       - name: Push image
         run: |
