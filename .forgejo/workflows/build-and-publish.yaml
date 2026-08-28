@@ -16,7 +16,7 @@ jobs:
         run: apt-get update && apt-get install -y buildah
 
       - name: Login to Forgejo Registry
-        run: echo "$OCI_PUSH_TOKEN" | buildah login --username sakulflee --password-stdin forgejo.sakul-flee.de
+        run: buildah login --username sakulflee --password "$OCI_PUSH_TOKEN" forgejo.sakul-flee.de
 
       - name: Build image
         run: buildah bud -t hytale:latest -f Containerfile .
