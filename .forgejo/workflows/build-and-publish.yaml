@@ -9,6 +9,8 @@ on:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    env:
+      STORAGE_DRIVER: vfs
     steps:
       - uses: actions/checkout@v4
 
