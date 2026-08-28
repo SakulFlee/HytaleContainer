@@ -9,8 +9,6 @@ on:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
-    env:
-      REGISTRY_AUTH_FILE: /run/containers/0/auth.json
     steps:
       - uses: actions/checkout@v4
 
@@ -27,24 +25,22 @@ jobs:
           runroot = "/tmp/buildah-runroot"
           EOF
 
-      - name: Login to Forgejo Registry
+      - name: Create auth config
         run: |
-          mkdir -p /run/containers/0
-          AUTH=$(printf 'sakulflee:%s' "$OCI_PUSH_TOKEN" | base64)
-          cat > /run/containers/0/auth.json << EOF
-          {"auths":{"forgejo.sakul-flee.de":{"auth":"$AUTH"}}}
-          EOF
+          mkdir -p /tmp/containers
+          AUTH=$(printf '%s:%s' 'sakulflee' "$OCI_PUSH_TOKEN" | base64 -w0)
+          printf '{"auths":{"forgejo.sakul-flee.de":{"auth":"%s"}}}' "$AUTH" > /tmp/auth.json
 
       - name: Build image
         run: buildah bud --storage-driver vfs --isolation chroot -t hytale:latest -f Containerfile .
 
       - name: Push image
         run: |
-          buildah push --storage-driver vfs --retry 10 hytale:latest docker://forgejo.sakul-flee.de/sakulflee/hytale:latest
+          buildah push --storage-driver vfs --authfile /tmp/auth.json --retry 10 hytale:latest docker://forgejo.sakul-flee.de/sakulflee/hytale:latest
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             TAG_NAME="${GITHUB_REF#refs/tags/}"
             buildah tag --storage-driver vfs hytale:latest "hytale:$TAG_NAME"
-            buildah push --storage-driver vfs --retry 10 "hytale:$TAG_NAME" "docker://forgejo.sakul-flee.de/sakulflee/hytale:$TAG_NAME"
+            buildah push --storage-driver vfs --authfile /tmp/auth.json --retry 10 "hytale:$TAG_NAME" "docker://forgejo.sakul-flee.de/sakulflee/hytale:$TAG_NAME"
           fi
 
       - name: Create Forgejo Release
