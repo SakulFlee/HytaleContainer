@@ -12,8 +12,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Buildah and Skopeo
-        run: apt-get update && apt-get install -y buildah skopeo
+      - name: Install Buildah
+        run: apt-get update && apt-get install -y buildah
 
       - name: Configure Buildah storage
         run: |
@@ -29,18 +29,24 @@ jobs:
         run: |
           AUTH=$(printf '%s:%s' 'sakulflee' "$OCI_PUSH_TOKEN" | base64 -w0)
           printf '{"auths":{"forgejo.sakul-flee.de":{"auth":"%s"}}}' "$AUTH" > /tmp/auth.json
-          echo "Auth file created:"
-          cat /tmp/auth.json | sed 's/"auth":".*"/"auth":"<REDACTED>"/'
+          echo "=== Auth file (redacted) ==="
+          sed "s/$AUTH/<REDACTED>/" /tmp/auth.json
+
+      - name: Test registry auth
+        run: |
+          echo "Testing auth with curl..."
+          curl -s -o /dev/null -w "%{http_code}" -u "sakulflee:$OCI_PUSH_TOKEN" https://forgejo.sakul-flee.de/v2/
 
       - name: Build image
         run: buildah bud --storage-driver vfs --isolation chroot -t hytale:latest -f Containerfile .
 
       - name: Push image
         run: |
-          skopeo copy --authfile /tmp/auth.json --dest-tls-verify=false containers-storage:hytale:latest docker://forgejo.sakul-flee.de/sakulflee/hytale:latest
+          buildah push --storage-driver vfs --authfile /tmp/auth.json --tls-verify=false --retry 10 hytale:latest docker://forgejo.sakul-flee.de/sakulflee/hytale:latest
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             TAG_NAME="${GITHUB_REF#refs/tags/}"
-            skopeo copy --authfile /tmp/auth.json --dest-tls-verify=false containers-storage:hytale:latest "docker://forgejo.sakul-flee.de/sakulflee/hytale:$TAG_NAME"
+            buildah tag --storage-driver vfs hytale:latest "hytale:$TAG_NAME"
+            buildah push --storage-driver vfs --authfile /tmp/auth.json --tls-verify=false --retry 10 "hytale:$TAG_NAME" "docker://forgejo.sakul-flee.de/sakulflee/hytale:$TAG_NAME"
           fi
 
       - name: Create Forgejo Release
