@@ -17,10 +17,12 @@ jobs:
 
       - name: Configure Buildah storage
         run: |
-          mkdir -p /etc/containers
+          mkdir -p /etc/containers /tmp/buildah-{root,runroot}
           cat > /etc/containers/storage.conf << EOF
           [storage]
           driver = "vfs"
+          graphroot = "/tmp/buildah-root"
+          runroot = "/tmp/buildah-runroot"
           EOF
 
       - name: Login to Forgejo Registry
