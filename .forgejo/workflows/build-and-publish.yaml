@@ -40,11 +40,11 @@ jobs:
 
       - name: Push image
         run: |
-          buildah push --storage-driver vfs --authfile /tmp/auth.json --tls-verify=false --retry 10 hytale:latest "docker://$FORGEJO_REGISTRY/sakulflee/hytale:latest"
+          buildah push --storage-driver vfs --authfile /tmp/auth.json --tls-verify=false --retry 10 hytale:latest "docker://$FORGEJO_REGISTRY/containers/hytale:latest"
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             TAG_NAME="${GITHUB_REF#refs/tags/}"
             buildah tag --storage-driver vfs hytale:latest "hytale:$TAG_NAME"
-            buildah push --storage-driver vfs --authfile /tmp/auth.json --tls-verify=false --retry 10 "hytale:$TAG_NAME" "docker://$FORGEJO_REGISTRY/sakulflee/hytale:$TAG_NAME"
+            buildah push --storage-driver vfs --authfile /tmp/auth.json --tls-verify=false --retry 10 "hytale:$TAG_NAME" "docker://$FORGEJO_REGISTRY/containers/hytale:$TAG_NAME"
           fi
 
       - name: Create Forgejo Release
