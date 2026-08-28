@@ -9,20 +9,27 @@ on:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install Kaniko executor
+        run: |
+          curl -fsSL https://github.com/GoogleContainerTools/kaniko/releases/latest/download/executor -o /tmp/executor
+          chmod +x /tmp/executor
+
       - name: Build and push with Kaniko
-        uses: https://github.com/leandro-costa-oliveira/forgejo-kaniko-action@v3
-        with:
-          dockerfile: Containerfile
-          context: .
-          image: forgejo.sakul-flee.de/sakulflee/hytale:latest${{ startsWith(github.ref, 'refs/tags/') && format(',forgejo.sakul-flee.de/sakulflee/hytale:{0}', github.ref_name) || '' }}
-          registry: forgejo.sakul-flee.de
-          username: sakulflee
-          password: ${{ secrets.OCI_PUSH_TOKEN }}
+        run: |
+          TAGS="--destination=forgejo.sakul-flee.de/sakulflee/hytale:latest"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TAG_NAME="${GITHUB_REF#refs/tags/}"
+            TAGS="$TAGS --destination=forgejo.sakul-flee.de/sakulflee/hytale:$TAG_NAME"
+          fi
+          /tmp/executor \
+            --context="dir://$GITHUB_WORKSPACE" \
+            --dockerfile=Containerfile \
+            $TAGS \
+            --registry-username=sakulflee \
+            --registry-password="$OCI_PUSH_TOKEN"
 
       - name: Create Forgejo Release
         if: startsWith(github.ref, 'refs/tags/')
