@@ -9,6 +9,9 @@ on:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    env:
+      FORGEJO_REGISTRY: forgejo-http.forgejo.svc.cluster.local:3000
+      FORGEJO_EXTERNAL: forgejo.sakul-flee.de
     steps:
       - uses: actions/checkout@v4
 
@@ -28,25 +31,25 @@ jobs:
       - name: Create auth config
         run: |
           AUTH=$(printf '%s:%s' 'sakulflee' "$OCI_PUSH_TOKEN" | base64 -w0)
-          printf '{"auths":{"forgejo.sakul-flee.de":{"auth":"%s"}}}' "$AUTH" > /tmp/auth.json
-          echo "=== Auth file (redacted) ==="
-          sed "s/$AUTH/<REDACTED>/" /tmp/auth.json
+          printf '{"auths":{"%s":{"auth":"%s"}}}' "$FORGEJO_REGISTRY" "$AUTH" > /tmp/auth.json
+          echo "Auth file created for registry: $FORGEJO_REGISTRY"
 
       - name: Test registry auth
         run: |
-          echo "Testing auth with curl..."
-          curl -s -o /dev/null -w "%{http_code}" -u "sakulflee:$OCI_PUSH_TOKEN" https://forgejo.sakul-flee.de/v2/
+          echo "Testing auth against internal registry..."
+          HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" -u "sakulflee:$OCI_PUSH_TOKEN" "http://$FORGEJO_REGISTRY/v2/")
+          echo "HTTP status: $HTTP_CODE"
 
       - name: Build image
         run: buildah bud --storage-driver vfs --isolation chroot -t hytale:latest -f Containerfile .
 
       - name: Push image
         run: |
-          buildah push --storage-driver vfs --authfile /tmp/auth.json --tls-verify=false --retry 10 hytale:latest docker://forgejo.sakul-flee.de/sakulflee/hytale:latest
+          buildah push --storage-driver vfs --authfile /tmp/auth.json --tls-verify=false --retry 10 hytale:latest "docker://$FORGEJO_REGISTRY/sakulflee/hytale:latest"
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             TAG_NAME="${GITHUB_REF#refs/tags/}"
             buildah tag --storage-driver vfs hytale:latest "hytale:$TAG_NAME"
-            buildah push --storage-driver vfs --authfile /tmp/auth.json --tls-verify=false --retry 10 "hytale:$TAG_NAME" "docker://forgejo.sakul-flee.de/sakulflee/hytale:$TAG_NAME"
+            buildah push --storage-driver vfs --authfile /tmp/auth.json --tls-verify=false --retry 10 "hytale:$TAG_NAME" "docker://$FORGEJO_REGISTRY/sakulflee/hytale:$TAG_NAME"
           fi
 
       - name: Create Forgejo Release
@@ -54,7 +57,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          curl -X 'POST' "https://forgejo.sakul-flee.de/api/v1/repos/${GITHUB_REPOSITORY}/releases" \
+          curl -X 'POST' "http://$FORGEJO_REGISTRY/api/v1/repos/${GITHUB_REPOSITORY}/releases" \
                -H "accept: application/json" \
                -H "Authorization: Bearer $GITHUB_TOKEN" \
                -H "Content-Type: application/json" \
