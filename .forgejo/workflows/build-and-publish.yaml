@@ -9,13 +9,19 @@ on:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
-    env:
-      STORAGE_DRIVER: vfs
     steps:
       - uses: actions/checkout@v4
 
       - name: Install Buildah
         run: apt-get update && apt-get install -y buildah
+
+      - name: Configure Buildah storage
+        run: |
+          mkdir -p /etc/containers
+          cat > /etc/containers/storage.conf << EOF
+          [storage]
+          driver = "vfs"
+          EOF
 
       - name: Login to Forgejo Registry
         run: |
@@ -26,15 +32,15 @@ jobs:
           EOF
 
       - name: Build image
-        run: buildah bud -t hytale:latest -f Containerfile .
+        run: buildah bud --storage-driver vfs -t hytale:latest -f Containerfile .
 
       - name: Push image
         run: |
-          buildah push --retry 10 hytale:latest docker://forgejo.sakul-flee.de/sakulflee/hytale:latest
+          buildah push --storage-driver vfs --retry 10 hytale:latest docker://forgejo.sakul-flee.de/sakulflee/hytale:latest
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             TAG_NAME="${GITHUB_REF#refs/tags/}"
-            buildah tag hytale:latest "hytale:$TAG_NAME"
-            buildah push --retry 10 "hytale:$TAG_NAME" "docker://forgejo.sakul-flee.de/sakulflee/hytale:$TAG_NAME"
+            buildah tag --storage-driver vfs hytale:latest "hytale:$TAG_NAME"
+            buildah push --storage-driver vfs --retry 10 "hytale:$TAG_NAME" "docker://forgejo.sakul-flee.de/sakulflee/hytale:$TAG_NAME"
           fi
 
       - name: Create Forgejo Release
