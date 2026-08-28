@@ -12,24 +12,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Kaniko executor
-        run: |
-          curl -fsSL https://github.com/GoogleContainerTools/kaniko/releases/latest/download/executor -o /tmp/executor
-          chmod +x /tmp/executor
+      - name: Install Buildah
+        run: sudo apt-get update && sudo apt-get install -y buildah
 
-      - name: Build and push with Kaniko
+      - name: Login to Forgejo Registry
+        run: echo "$OCI_PUSH_TOKEN" | buildah login --username sakulflee --password-stdin forgejo.sakul-flee.de
+
+      - name: Build image
+        run: buildah bud -t hytale:latest -f Containerfile .
+
+      - name: Push image
         run: |
-          TAGS="--destination=forgejo.sakul-flee.de/sakulflee/hytale:latest"
+          buildah push --retry 10 hytale:latest docker://forgejo.sakul-flee.de/sakulflee/hytale:latest
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             TAG_NAME="${GITHUB_REF#refs/tags/}"
-            TAGS="$TAGS --destination=forgejo.sakul-flee.de/sakulflee/hytale:$TAG_NAME"
+            buildah tag hytale:latest "hytale:$TAG_NAME"
+            buildah push --retry 10 "hytale:$TAG_NAME" "docker://forgejo.sakul-flee.de/sakulflee/hytale:$TAG_NAME"
           fi
-          /tmp/executor \
-            --context="dir://$GITHUB_WORKSPACE" \
-            --dockerfile=Containerfile \
-            $TAGS \
-            --registry-username=sakulflee \
-            --registry-password="$OCI_PUSH_TOKEN"
 
       - name: Create Forgejo Release
         if: startsWith(github.ref, 'refs/tags/')
