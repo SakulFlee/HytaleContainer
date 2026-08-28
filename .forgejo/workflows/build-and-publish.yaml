@@ -9,6 +9,8 @@ on:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    env:
+      REGISTRY_AUTH_FILE: /run/containers/0/auth.json
     steps:
       - uses: actions/checkout@v4
 
@@ -27,9 +29,9 @@ jobs:
 
       - name: Login to Forgejo Registry
         run: |
-          mkdir -p $HOME/.config/containers
+          mkdir -p /run/containers/0
           AUTH=$(printf 'sakulflee:%s' "$OCI_PUSH_TOKEN" | base64)
-          cat > $HOME/.config/containers/auth.json << EOF
+          cat > /run/containers/0/auth.json << EOF
           {"auths":{"forgejo.sakul-flee.de":{"auth":"$AUTH"}}}
           EOF
 
