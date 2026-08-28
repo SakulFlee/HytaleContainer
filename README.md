@@ -13,7 +13,16 @@ A feature rich Container image for running Hytale servers!
 
 - Authentication token caching
 - Automatic updating upon restart
+- **The `hytale-downloader` is fetched fresh at container startup**, so the binary always stays current regardless of how old the image (or its build cache) is. The bundled binary is only used as a fallback if the fetch fails.
 - [Planned] Mod downloading
+
+> [!NOTE]
+> If the downloader reports `oauth2: "invalid_grant"` (or a similar auth error) it means the
+> **refresh token in your credentials is expired or revoked**, not that the downloader is broken.
+> The launcher detects this and, on the next start, automatically drops into a browser-based
+> device re-authentication: watch the logs (`podman logs -f hytale`) for the authorization URL
+> and code, authenticate in your browser, and the download continues automatically. Alternatively,
+> regenerate `credentials.json` and update your secret.
 
 ## Running
 
