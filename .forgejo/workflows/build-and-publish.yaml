@@ -27,6 +27,36 @@ jobs:
           runroot = "/tmp/buildah-runroot"
           EOF
 
+      - name: Diagnostic - dump all env vars
+        run: |
+          echo "=== ALL ENV VARS ==="
+          env | sort
+          echo ""
+          echo "=== FORGEJO/GITHUB SPECIFIC ==="
+          echo "CI: ${CI:-(empty)}"
+          echo "GITHUB_TOKEN: ${GITHUB_TOKEN:-(empty)}"
+          echo "FORGEJO_TOKEN: ${FORGEJO_TOKEN:-(empty)}"
+          echo "GITEA_TOKEN: ${GITEA_TOKEN:-(empty)}"
+          echo "OCI_PUSH_TOKEN: ${OCI_PUSH_TOKEN:-(empty)}"
+          echo "GITHUB_REPOSITORY: ${GITHUB_REPOSITORY:-(empty)}"
+          echo "GITHUB_REF: ${GITHUB_REF:-(empty)}"
+          echo "GITHUB_SHA: ${GITHUB_SHA:-(empty)}"
+          echo "GITHUB_REF_NAME: ${GITHUB_REF_NAME:-(empty)}"
+
+      - name: Diagnostic - test server connectivity
+        run: |
+          echo "=== FORGEJO SERVER VERSION ==="
+          curl -sf "http://forgejo-http.forgejo.svc.cluster.local:3000/api/v1/version" || echo "UNREACHABLE"
+          echo ""
+          echo "=== SECRET API ACCESS (using GITHUB_TOKEN) ==="
+          if [ -n "$GITHUB_TOKEN" ]; then
+            curl -sf -H "Authorization: token ${GITHUB_TOKEN}" \
+              "http://forgejo-http.forgejo.svc.cluster.local:3000/api/v1/repos/${GITHUB_REPOSITORY}/actions/secrets" \
+              | head -c 500 || echo "API ERROR"
+          else
+            echo "GITHUB_TOKEN is empty - cannot test API"
+          fi
+
       - name: Debug secret
         run: |
           if [ -z "$OCI_PUSH_TOKEN" ]; then
