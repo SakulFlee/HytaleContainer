@@ -13,7 +13,7 @@ jobs:
       FORGEJO_REGISTRY: forgejo-http.forgejo.svc.cluster.local:3000
       OCI_PUSH_TOKEN: ${{ secrets.OCI_PUSH_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Buildah
         run: apt-get update && apt-get install -y buildah
